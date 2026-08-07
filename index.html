@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>祥瑞探店 · 原型</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        ink:      { DEFAULT:'#211A15', soft:'#4A3F37', faint:'#8B7E72' },
+        paper:    { DEFAULT:'#F6EFE3', deep:'#EFE5D3', card:'#FFFDF8' },
+        persimmon:{ DEFAULT:'#C0492B', deep:'#9E3620', glow:'#E07A52' },
+        jade:     { DEFAULT:'#2E6B5E', deep:'#1F4C42', glow:'#5FA491' },
+        brass:    { DEFAULT:'#B08D3C', },
+        line:     '#E3D7C2',
+      },
+      fontFamily: {
+        serif: ['"Noto Serif SC"','serif'],
+        sans:  ['"Noto Sans SC"','sans-serif'],
+      }
+    }
+  }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#211A15; --ink-soft:#4A3F37; --ink-faint:#8B7E72;
+    --paper:#F6EFE3; --paper-deep:#EFE5D3; --card:#FFFDF8;
+    --persimmon:#C0492B; --persimmon-deep:#9E3620; --persimmon-glow:#E07A52;
+    --jade:#2E6B5E; --jade-deep:#1F4C42; --jade-glow:#5FA491;
+    --brass:#B08D3C; --line:#E3D7C2;
+  }
+  *{ -webkit-tap-highlight-color:transparent; box-sizing:border-box; }
+  html,body{ height:100%; margin:0; }
+  body{ font-family:'Noto Sans SC',sans-serif; background:var(--paper); color:var(--ink); }
+  .serif{ font-family:'Noto Serif SC',serif; }
+
+  /* ---- 自适应容器 ----
+     手机端(≤600px)：铺满整屏；
+     电脑/平板宽屏：居中成一个体面的卡片，配深色背景与阴影。 */
+  .phone{ width:100%; height:100vh; height:100dvh; background:var(--paper);
+          position:relative; overflow:hidden; margin:0 auto; }
+  .notch{ display:none; }
+  .statusbar{ display:none; }
+  .screen{ position:absolute; inset:0; display:flex; flex-direction:column; background:var(--paper); }
+  .screen-body{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .screen-body::-webkit-scrollbar{ width:0 }
+
+  /* 宽屏(电脑/平板)：深色背景衬托 + 居中卡片 */
+  @media (min-width: 601px){
+    body{ background:#2A2420; background-image:radial-gradient(circle at 30% 20%, #35302a, #211d19 70%); }
+    .phone{ max-width:430px; height:92vh; height:92dvh; margin:4vh auto; border-radius:28px;
+            box-shadow:0 30px 70px rgba(0,0,0,.5); }
+  }
+  .no-sb::-webkit-scrollbar{display:none} .no-sb{scrollbar-width:none}
+
+  /* ---- top bar (editorial) ---- */
+  .topbar{ display:flex; align-items:center; justify-content:space-between; padding:6px 20px 4px; }
+  .brandmark{ display:flex; align-items:baseline; gap:8px; }
+  .brandmark .zh{ font-family:'Noto Serif SC'; font-weight:900; font-size:22px; letter-spacing:2px; color:var(--persimmon); }
+  .brandmark .seal{ width:26px;height:26px;border:1.5px solid var(--persimmon); color:var(--persimmon);
+        font-family:'Noto Serif SC'; font-weight:700; font-size:15px; display:flex;align-items:center;justify-content:center; border-radius:6px; }
+  .kicker{ font-size:11px; letter-spacing:3px; color:var(--ink-faint); text-transform:uppercase; }
+
+  /* ---- tabbar ---- */
+  .tabbar{ height:60px; background:var(--card); border-top:1px solid var(--line); display:flex;
+           box-shadow:0 -6px 20px -12px rgba(80,50,30,.4); }
+  .tab{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+        font-size:11px; color:var(--ink-faint); cursor:pointer; position:relative; }
+  .tab .ico{ font-size:20px; line-height:1; transition:transform .2s; }
+  .tab.active{ color:var(--persimmon); font-weight:700; }
+  .tab.active .ico{ transform:translateY(-2px) scale(1.12); }
+  .tab.active::after{ content:''; position:absolute; top:6px; width:5px; height:5px; border-radius:50%;
+        background:var(--persimmon); }
+  .tab.mid .ico{ font-size:26px; }
+
+  /* ---- reusable ---- */
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:18px; }
+  .hair{ height:1px; background:var(--line); }
+  .hair-v{ width:1px; height:22px; background:var(--line); }
+  .chip{ font-size:11px; padding:3px 9px; border-radius:999px; border:1px solid var(--line); color:var(--ink-soft); }
+  .chip-solid{ background:var(--persimmon); color:#fff; border-color:transparent; }
+  .chip-jade{ background:rgba(46,107,94,.12); color:var(--jade); border-color:transparent; }
+  .chip-brass{ background:rgba(176,141,60,.15); color:var(--brass); border-color:transparent; }
+  .price-cn{ font-family:'Noto Serif SC'; font-weight:900; }
+  .btn-fill{ background:var(--persimmon); color:#fff; }
+  .btn-fill:active{ background:var(--persimmon-deep); }
+  .btn-ghost{ border:1.5px solid var(--persimmon); color:var(--persimmon); }
+  .btn-jade{ background:var(--jade); color:#fff; }
+  .tap{ transition:transform .08s ease, box-shadow .2s; } .tap:active{ transform:scale(.97); }
+  .fade{ animation:fade .35s ease; } @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .rise>*{ opacity:0; animation:rise .5s cubic-bezier(.2,.8,.2,1) forwards; }
+  .rise>*:nth-child(1){animation-delay:.03s}.rise>*:nth-child(2){animation-delay:.09s}
+  .rise>*:nth-child(3){animation-delay:.15s}.rise>*:nth-child(4){animation-delay:.21s}
+  .rise>*:nth-child(5){animation-delay:.27s}.rise>*:nth-child(6){animation-delay:.33s}
+  .rise>*:nth-child(7){animation-delay:.39s}
+  @keyframes rise{to{opacity:1;transform:none}}
+  .grow-w{ animation:growW 1s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes growW{from{width:0}}
+  .dash-draw{ stroke-dasharray:600; stroke-dashoffset:600; animation:draw 1.4s ease forwards .2s; }
+  @keyframes draw{to{stroke-dashoffset:0}}
+  .device-label{ color:#b8ad9c; text-align:center; font-size:12px; margin-top:16px; letter-spacing:.5px; }
+
+  /* headline numbering */
+  .num-index{ font-family:'Noto Serif SC'; font-weight:900; font-size:34px; color:var(--paper-deep);
+        -webkit-text-stroke:1px var(--line); line-height:.8; }
+  .rule-title{ display:flex; align-items:center; gap:12px; }
+  .rule-title .ln{ flex:1; height:1px; background:var(--line); }
+  .rule-title .tx{ font-family:'Noto Serif SC'; font-weight:700; font-size:17px; letter-spacing:2px; }
+
+  .hidden{ display:none !important; }
+</style>
+</head>
+<body>
+
+<div class="phone">
+    <div id="app" class="absolute inset-0"></div>
+
+    <!-- TabBar -->
+    <div class="tabbar absolute bottom-0 left-0 right-0 z-50" id="tabbar">
+      <div class="tab active" data-tab="home" onclick="switchTab('home')"><div class="ico">🍜</div><div>探店</div></div>
+      <div class="tab" data-tab="team" onclick="switchTab('team')"><div class="ico">🪢</div><div>瑞友团</div></div>
+      <div class="tab mid" data-tab="featured" onclick="switchTab('featured')"><div class="ico">🦁</div><div>入驻</div></div>
+      <div class="tab" data-tab="membership" onclick="switchTab('membership')"><div class="ico">◈</div><div>会员</div></div>
+      <div class="tab" data-tab="profile" onclick="switchTab('profile')"><div class="ico">🎐</div><div>我的</div></div>
+    </div>
+
+    <!-- Welcome -->
+    <div id="welcome" class="absolute inset-0 z-[70] flex items-end" style="background:rgba(20,15,10,.55)" onclick="closeWelcome()">
+      <div class="w-full bg-paper rounded-t-[28px] px-7 pt-7 pb-9 fade" onclick="event.stopPropagation()" style="animation:rise .4s ease">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="kicker mb-2">WELCOME · 探店博主</div>
+            <div class="serif" style="font-weight:900;font-size:26px;line-height:1.25;color:var(--ink)">欢迎加入<br><span style="color:var(--persimmon)">祥瑞探店</span></div>
+          </div>
+          <div class="seal" style="width:52px;height:52px;font-size:30px;border:2px solid var(--persimmon);color:var(--persimmon);border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:'Noto Serif SC';font-weight:900">瑞</div>
+        </div>
+        <p class="text-ink-soft text-sm mt-4 leading-relaxed">探索优质商家 · 分享真味体验 · 全额返赚瑞币。你的第一次探店,从这里开始。</p>
+        <button class="w-full btn-fill rounded-full py-3.5 mt-6 text-[15px] font-medium tap" onclick="closeWelcome()">开始探店 →</button>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden absolute z-[80] left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-sm px-5 py-3 rounded-2xl" style="background:rgba(33,26,21,.92)"></div>
+
+    <!-- Modal -->
+    <div id="modal" class="hidden absolute inset-0 z-[75] flex items-center justify-center" style="background:rgba(20,15,10,.45)">
+      <div class="bg-paper rounded-3xl mx-9 w-72 overflow-hidden fade">
+        <div class="pt-6 px-6 text-center">
+          <div id="modal-title" class="serif font-bold text-lg mb-2"></div>
+          <div id="modal-content" class="text-ink-soft text-sm leading-relaxed pb-5"></div>
+        </div>
+        <div class="hair"></div>
+        <div class="flex">
+          <button id="modal-cancel" class="flex-1 py-3.5 text-ink-faint text-[15px]" style="border-right:1px solid var(--line)" onclick="hideModal()">取消</button>
+          <button id="modal-ok" class="flex-1 py-3.5 text-persimmon font-medium text-[15px]" onclick="hideModal()">确定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auth 登录/注册 -->
+    <div id="auth" class="hidden absolute inset-0 z-[85] flex items-end" style="background:rgba(20,15,10,.55)" onclick="closeAuth()">
+      <div class="w-full bg-paper rounded-t-[28px] px-7 pt-6 pb-8 fade" onclick="event.stopPropagation()" style="max-height:92%;overflow-y:auto">
+        <div class="flex items-center justify-between mb-1">
+          <div>
+            <div class="kicker mb-1">XIANGRUI · 探店博主</div>
+            <div id="auth-title" class="serif" style="font-weight:900;font-size:24px;color:var(--ink)">登录祥瑞探店</div>
+          </div>
+          <span class="text-2xl tap text-ink-faint" onclick="closeAuth()">×</span>
+        </div>
+        <div id="auth-fields" class="space-y-3 mt-4"></div>
+        <button id="auth-submit" class="w-full btn-fill rounded-full py-3.5 mt-5 font-medium tap" onclick="submitAuth()">登录</button>
+        <div class="text-center text-sm text-ink-faint mt-4">
+          <span id="auth-switch-tip"></span>
+          <span class="font-medium tap" style="color:var(--persimmon)" onclick="toggleAuthMode()"><span id="auth-switch-btn"></span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============ Supabase 后端接入 ============ */
+const SUPABASE_URL = 'https://onsghdftedqjunckyucn.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9uc2doZGZ0ZWRxanVuY2t5dWNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODYwOTI2NzYsImV4cCI6MjEwMTY2ODY3Nn0.JmYqGYoCBMOWXszAt-uiRqvD1-fTGS94CXNycQy6nGA';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+const EMAIL_SUFFIX = '@xiangrui.com'; // 用户名拼此后缀作为内部邮箱,用户无感
+let SESSION = null;   // 当前登录会话
+let PROFILE = null;   // 当前用户资料(昵称等)
+let afterLogin = null; // 登录成功后要继续执行的动作
+
+/* ============ 数据 (源自 seed data / PRD) ============ */
+const CAT = { bakery_drink:'烘焙饮品', restaurant:'正餐美食', hotpot_bbq:'火锅烧烤', snack_fastfood:'小吃快餐' };
+const LEVEL_REQ = { lv1:'Lv.1', lv2:'Lv.2', lv3:'Lv.3' };
+const STORES = [
+  { id:'s1', name:'瑞福轩茶餐厅', emoji:'🍵', tone:'#C0492B', category:'restaurant', district:'朝阳区', address:'建国路88号SOHO现代城2层', rating:4.8, reviews:2143, sold:5620, hot:1, heat:96, ppl:98, hours:'10:00–22:00',
+    intro:'扎根京城十余年的港式茶餐厅。菠萝油、丝袜奶茶与煲仔饭是三大招牌，午市翻台极快，环境保留旧时港味。',
+    tags:['招牌菠萝油','港式怀旧','免预约','可自习'],
+    deals:[
+      { title:'港式双人精选套餐', level:'lv1', fans:0, stock:23, original:188, highlight:'招牌菠萝油+丝袜奶茶，工作日午市热销',
+        items:[{n:'豉汁排骨煲仔饭',q:'1份'},{n:'黯然销魂叉烧饭',q:'1份'},{n:'酥皮菠萝油',q:'2件'},{n:'港式丝袜奶茶',q:'2杯'},{n:'每日靓汤',q:'2位'}] },
+      { title:'单人商务午市快餐', level:'lv1', fans:0, stock:40, original:78, highlight:'午市限定 · 25分钟出餐',
+        items:[{n:'招牌烧味双拼饭',q:'1份'},{n:'冻柠茶',q:'1杯'},{n:'餐前例汤',q:'1份'}] },
+    ] },
+  { id:'s2', name:'祥云火锅', emoji:'🍲', tone:'#9E3620', category:'hotpot_bbq', district:'海淀区', address:'中关村大街1号鼎好大厦B座', rating:4.9, reviews:3876, sold:9120, hot:2, heat:100, ppl:186, hours:'11:00–次日02:00',
+    intro:'重庆牛油老火锅代表，每日现熬锅底，毛肚、鲜切黄牛肉和虾滑供不应求，夜宵时段最热闹。',
+    tags:['现切黄牛肉','牛油锅底','深夜营业','可拼锅'],
+    deals:[
+      { title:'四人豪华牛油盛宴', level:'lv3', fans:500, stock:8, original:368, highlight:'高等级专享 · 含8荤6素与手工小料台',
+        items:[{n:'鸳鸯四宫格锅底',q:'1份'},{n:'现切吊龙+匙柄',q:'2份'},{n:'七秒鲜毛肚',q:'1份'},{n:'手打虾滑',q:'1份'},{n:'时令蔬菜拼盘',q:'2份'},{n:'自助小料台',q:'4位'},{n:'酸梅汤',q:'1扎'}] },
+      { title:'双人麻辣尝鲜锅', level:'lv2', fans:100, stock:18, original:228, highlight:'经典红汤 · 荤素均衡',
+        items:[{n:'牛油红汤锅底',q:'1份'},{n:'鲜切黄牛肉',q:'1份'},{n:'嫩牛肉',q:'1份'},{n:'鸭肠',q:'1份'},{n:'蔬菜拼盘',q:'1份'},{n:'小料',q:'2位'}] },
+      { title:'单人火锅一人食', level:'lv1', fans:0, stock:30, original:98, highlight:'小锅单人份，一人也能涮',
+        items:[{n:'小锅红汤/番茄任选',q:'1份'},{n:'肥牛卷',q:'1份'},{n:'午餐肉',q:'1份'},{n:'蔬菜拼盘',q:'1份'},{n:'米饭+小料',q:'1位'}] },
+    ] },
+  { id:'s3', name:'吉祥烘焙坊', emoji:'🧁', tone:'#B08D3C', category:'bakery_drink', district:'东城区', address:'王府井大街100号1层', rating:4.7, reviews:1562, sold:4380, hot:3, heat:88, ppl:66, hours:'08:00–21:00',
+    intro:'现烤欧包与法式甜点小店，每日限量出炉。可颂酥层分明，芝士蛋糕入口即化，堂食提供咖啡与茶。',
+    tags:['每日现烤','法式甜点','限量出炉','可外带'],
+    deals:[
+      { title:'法式下午茶双人套餐', level:'lv1', fans:0, stock:15, original:128, highlight:'三层点心塔 + 手冲咖啡',
+        items:[{n:'招牌可颂',q:'2个'},{n:'季节水果塔',q:'2个'},{n:'巴斯克芝士蛋糕',q:'1块'},{n:'马卡龙',q:'4枚'},{n:'手冲咖啡/红茶',q:'2杯'}] },
+      { title:'欧包尝鲜礼盒', level:'lv1', fans:0, stock:25, original:88, highlight:'四款人气欧包组合，可外带',
+        items:[{n:'原味法棍',q:'1根'},{n:'全麦核桃软欧',q:'1个'},{n:'肉桂卷',q:'2个'},{n:'蔓越莓司康',q:'2个'}] },
+    ] },
+  { id:'s4', name:'瑞意小吃', emoji:'🍡', tone:'#2E6B5E', category:'snack_fastfood', district:'西城区', address:'西单北大街50号美食街', rating:4.6, reviews:987, sold:3210, hot:0, heat:74, ppl:42, hours:'09:00–22:00',
+    intro:'汇集京味与各地街头小吃的快餐档口，炸酱面、爆肚、糖油饼现做现卖，份量足价格亲民。',
+    tags:['京味小吃','现做现卖','份量足','排队快'],
+    deals:[
+      { title:'京味小吃拼盘套餐', level:'lv1', fans:0, stock:28, original:68, highlight:'一次尝遍五种老北京小吃',
+        items:[{n:'老北京炸酱面',q:'1碗'},{n:'爆肚',q:'1份'},{n:'糖油饼',q:'2个'},{n:'驴打滚',q:'1份'},{n:'酸梅汤',q:'1杯'}] },
+      { title:'单人快食套餐', level:'lv1', fans:0, stock:50, original:36, highlight:'主食+小吃+饮品，10分钟上齐',
+        items:[{n:'招牌炒饭/炒面',q:'1份'},{n:'鸡肉串',q:'2串'},{n:'饮品',q:'1杯'}] },
+    ] },
+  { id:'s5', name:'祥和日料', emoji:'🍣', tone:'#1F4C42', category:'restaurant', district:'朝阳区', address:'三里屯路19号太古里北区', rating:4.8, reviews:1834, sold:2960, hot:4, heat:82, ppl:288, hours:'11:30–14:00 / 17:30–22:30',
+    intro:'主打江户前寿司与刺身的日料店，每日空运海鲜，板前师傅现场手握，环境静谧适合商务。',
+    tags:['空运海鲜','板前现握','商务宴请','需预约'],
+    deals:[
+      { title:'匠心寿司刺身双人套餐', level:'lv2', fans:100, stock:12, original:258, highlight:'当日空运 · 12贯握寿司+刺身五种',
+        items:[{n:'主厨精选握寿司',q:'12贯'},{n:'三文鱼/金枪鱼刺身拼盘',q:'1份'},{n:'茶碗蒸',q:'2份'},{n:'味增汤',q:'2份'},{n:'季节前菜',q:'2份'}] },
+      { title:'单人上握定食', level:'lv2', fans:0, stock:20, original:138, highlight:'午市限定定食，含8贯握寿司',
+        items:[{n:'上握寿司',q:'8贯'},{n:'玉子烧',q:'1份'},{n:'味增汤',q:'1份'},{n:'渍物小钵',q:'1份'}] },
+    ] },
+  { id:'s6', name:'瑞雪冰室', emoji:'🍧', tone:'#E07A52', category:'bakery_drink', district:'海淀区', address:'五道口华清嘉园商街', rating:4.5, reviews:2210, sold:6740, hot:0, heat:69, ppl:38, hours:'10:00–23:00',
+    intro:'高校区人气茶饮甜品店，鲜果茶用当季水果现榨，招牌芋泥波波与雪冰是学生党最爱。',
+    tags:['鲜果现榨','高校人气','ins风','可久坐'],
+    deals:[
+      { title:'网红鲜果茶双人套餐', level:'lv1', fans:0, stock:19, original:88, highlight:'两杯招牌鲜果茶+两份甜品',
+        items:[{n:'满杯百香果',q:'1杯'},{n:'多肉葡萄',q:'1杯'},{n:'芋泥麻薯雪冰',q:'1份'},{n:'杨枝甘露',q:'1份'}] },
+      { title:'单人下午茶套餐', level:'lv1', fans:0, stock:35, original:42, highlight:'一杯招牌饮品+一份小食',
+        items:[{n:'招牌奶茶/果茶任选',q:'1杯'},{n:'脏脏包/舒芙蕾任选',q:'1份'}] },
+    ] },
+  { id:'s7', name:'云顶炭火烤肉', emoji:'🥩', tone:'#C0492B', category:'hotpot_bbq', district:'朝阳区', address:'工体北路8号院', rating:4.7, reviews:2698, sold:5180, hot:5, heat:78, ppl:158, hours:'16:00–次日01:00',
+    intro:'韩式炭火烤肉专门店，选用谷饲牛肋条与厚切五花，专人代烤，配十余种韩式小菜自助无限量。',
+    tags:['专人代烤','谷饲牛肉','小菜自助','聚会首选'],
+    deals:[
+      { title:'四人烤肉狂欢套餐', level:'lv3', fans:300, stock:10, original:398, highlight:'8种烤物+小菜自助，含代烤服务',
+        items:[{n:'谷饲牛肋条',q:'2份'},{n:'厚切黑猪五花',q:'2份'},{n:'照烧鸡腿肉',q:'1份'},{n:'秘制牛舌',q:'1份'},{n:'蔬菜拼盘',q:'2份'},{n:'韩式小菜自助',q:'无限量'},{n:'大酱汤',q:'2份'},{n:'饮料',q:'1扎'}] },
+      { title:'双人尝鲜烤肉套餐', level:'lv2', fans:0, stock:22, original:218, highlight:'四种主打烤物，两人刚好',
+        items:[{n:'牛肋条',q:'1份'},{n:'黑猪五花',q:'1份'},{n:'鸡腿肉',q:'1份'},{n:'蔬菜拼盘',q:'1份'},{n:'韩式小菜自助',q:'无限量'},{n:'冷面',q:'1份'}] },
+    ] },
+  { id:'s8', name:'蜀香源川菜馆', emoji:'🌶️', tone:'#9E3620', category:'restaurant', district:'丰台区', address:'方庄芳城园三区', rating:4.6, reviews:1420, sold:3890, hot:0, heat:71, ppl:88, hours:'10:30–21:30',
+    intro:'地道江湖川菜，水煮鱼、辣子鸡与麻婆豆腐镬气十足，厨师班底来自成都，麻辣分级可调。',
+    tags:['地道川味','镬气十足','辣度可调','适合聚餐'],
+    deals:[
+      { title:'家常川味三人套餐', level:'lv1', fans:0, stock:16, original:198, highlight:'三荤两素一汤，经典下饭组合',
+        items:[{n:'招牌水煮鱼',q:'1份'},{n:'歌乐山辣子鸡',q:'1份'},{n:'麻婆豆腐',q:'1份'},{n:'蒜蓉时蔬',q:'1份'},{n:'开胃凉菜',q:'1份'},{n:'酸辣汤',q:'1盆'},{n:'米饭',q:'3位'}] },
+      { title:'双人小份尝鲜套餐', level:'lv1', fans:0, stock:24, original:118, highlight:'招牌菜小份组合，两人不浪费',
+        items:[{n:'小份水煮肉片',q:'1份'},{n:'宫保鸡丁',q:'1份'},{n:'干煸四季豆',q:'1份'},{n:'米饭',q:'2位'}] },
+    ] },
+  { id:'s9', name:'瑞和粤茶轩', emoji:'🥟', tone:'#2E6B5E', category:'restaurant', district:'东城区', address:'东单银街购物中心5层', rating:4.8, reviews:2054, sold:4210, hot:0, heat:80, ppl:128, hours:'07:30–15:00 / 17:00–22:00',
+    intro:'正宗广式早茶与粤菜，虾饺、流沙包、凤爪现点现蒸，周末早茶时段一位难求，可饮啖茶叹点心。',
+    tags:['现点现蒸','广式早茶','流沙包','需排队'],
+    deals:[
+      { title:'港式早茶双人套餐', level:'lv1', fans:0, stock:14, original:158, highlight:'六款招牌点心+靓汤+功夫茶',
+        items:[{n:'晶莹鲜虾饺',q:'1笼'},{n:'黑金流沙包',q:'1笼'},{n:'豉汁蒸凤爪',q:'1笼'},{n:'干蒸烧卖',q:'1笼'},{n:'香煎萝卜糕',q:'1份'},{n:'杨枝甘露',q:'2份'},{n:'例牌功夫茶',q:'2位'}] },
+      { title:'招牌烧味例牌套餐', level:'lv2', fans:0, stock:18, original:128, highlight:'烧味三拼+青菜+老火汤',
+        items:[{n:'蜜汁叉烧',q:'1份'},{n:'脆皮烧鹅',q:'1份'},{n:'豉油鸡',q:'1份'},{n:'蚝油生菜',q:'1份'},{n:'每日老火例汤',q:'2位'},{n:'丝苗白饭',q:'2位'}] },
+    ] },
+  { id:'s10', name:'祥瑞精品咖啡', emoji:'☕', tone:'#B08D3C', category:'bakery_drink', district:'海淀区', address:'中关村创业大街17号', rating:4.7, reviews:1288, sold:3560, hot:0, heat:64, ppl:52, hours:'08:00–20:00',
+    intro:'主打精品手冲与创意特调的独立咖啡馆，自家烘焙豆子，配现烤甜点，安静适合办公与洽谈。',
+    tags:['自家烘焙','精品手冲','安静办公','有插座'],
+    deals:[
+      { title:'咖啡+甜点双人套餐', level:'lv1', fans:0, stock:20, original:96, highlight:'两杯招牌特调+两份现烤甜点',
+        items:[{n:'招牌燕麦拿铁',q:'1杯'},{n:'西柚美式',q:'1杯'},{n:'提拉米苏',q:'1份'},{n:'开心果可颂',q:'1个'}] },
+      { title:'单人手冲品鉴套餐', level:'lv1', fans:0, stock:30, original:52, highlight:'单一产地手冲+主厨甜点',
+        items:[{n:'单一产地手冲咖啡',q:'1杯'},{n:'当日主厨甜点',q:'1份'}] },
+    ] },
+];
+const CATEGORIES = [
+  {key:'all', label:'全部'},{key:'bakery_drink', label:'烘焙饮品'},{key:'restaurant', label:'正餐美食'},
+  {key:'hotpot_bbq', label:'火锅烧烤'},{key:'snack_fastfood', label:'小吃快餐'},
+];
+const PRIVILEGES = [
+  {t:'0服务费',d:'探店全免服务费'},{t:'优先抢购',d:'无需等21:00',b:'不限次'},
+  {t:'跨级探店',d:'可探相邻等级'},{t:'优先审核',d:'24小时内审核'},
+  {t:'差额退补',d:'连续包月退差额',b:'包月'},{t:'专属头饰',d:'彰显高端身份'},
+  {t:'商单推送',d:'优先有偿合作'},{t:'好店加单',d:'售空协调加单'},
+];
+const VIP = [
+  {title:'全额返月卡', price:248, orig:null, period:'连续包月', badge:'连续包月', tone:'jade'},
+  {title:'全额返月卡', price:498, orig:null, period:'单月', badge:null, tone:'ink'},
+  {title:'全额返季卡', price:1188, orig:1494, period:'3个月 · 折合¥396', badge:'超值', tone:'persimmon'},
+];
+const LEVELS = [
+  {lv:'Lv.1',name:'初级探友',cond:'注册成功',t:0},
+  {lv:'Lv.2',name:'探店新秀',cond:'完成1次探店发布笔记',t:1},
+  {lv:'Lv.3',name:'探店能手',cond:'点评Lv3-4 · 完成3次',t:3},
+  {lv:'Lv.4',name:'祥瑞达人',cond:'小红书1k+ 粉丝',t:8},
+  {lv:'Lv.5',name:'祥瑞大神',cond:'小红书5k+ 粉丝',t:20},
+];
+
+/* ============ 工具 ============ */
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.remove('hidden');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.add('hidden'),1500);}
+function closeWelcome(){document.getElementById('welcome').classList.add('hidden');}
+function loginModal(txt){toast('功能开发中');}
+function showModal(title,content,onOk,okText,hideCancel){
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-content').textContent=content;
+  document.getElementById('modal-ok').textContent=okText||'确定';
+  document.getElementById('modal-cancel').style.display=hideCancel?'none':'block';
+  document.getElementById('modal-ok').onclick=()=>{hideModal();onOk&&onOk();};
+  document.getElementById('modal').classList.remove('hidden');
+}
+function hideModal(){document.getElementById('modal').classList.add('hidden');}
+
+/* ============ 图表 (自绘 SVG) ============ */
+// 1) 人气热度榜 — 横向条
+function chartHeat(){
+  const rows = STORES.slice().sort((a,b)=>b.heat-a.heat).slice(0,5);
+  const max = 100;
+  return `<svg viewBox="0 0 300 156" width="100%" style="display:block">
+    ${rows.map((s,i)=>{
+      const y=i*30+6, w=(s.heat/max)*188;
+      return `<g>
+        <text x="0" y="${y+14}" font-size="11" font-family="Noto Sans SC" fill="var(--ink-soft)">${s.name.slice(0,4)}</text>
+        <rect x="72" y="${y+4}" width="188" height="13" rx="6.5" fill="var(--paper-deep)"/>
+        <rect x="72" y="${y+4}" width="${w}" height="13" rx="6.5" fill="${s.tone}" class="grow-w" style="animation-delay:${i*.08}s"/>
+        <text x="${72+w+6}" y="${y+14}" font-size="10" font-family="Noto Serif SC" font-weight="700" fill="${s.tone}">${s.heat}</text>
+      </g>`;
+    }).join('')}
+  </svg>`;
+}
+// 2) 双平台猫条奖励基准 — 分组柱
+function chartReward(){
+  const groups=[{k:'入门',dp:10,xhs:10},{k:'进阶',dp:20,xhs:20},{k:'资深',dp:30,xhs:30}];
+  const max=36, H=120, base=H-16, sw=300, gap=sw/groups.length;
+  return `<svg viewBox="0 0 ${sw} ${H}" width="100%" style="display:block">
+    ${[0,10,20,30].map(v=>{const y=base-(v/max)*(base-6);return `<line x1="24" y1="${y}" x2="${sw}" y2="${y}" stroke="var(--line)" stroke-width="1"/><text x="0" y="${y+3}" font-size="8" fill="var(--ink-faint)">${v}</text>`;}).join('')}
+    ${groups.map((g,i)=>{
+      const cx=40+i*gap, bw=22;
+      const h1=(g.dp/max)*(base-6), h2=(g.xhs/max)*(base-6);
+      return `<g>
+        <rect x="${cx}" y="${base-h1}" width="${bw}" height="${h1}" rx="4" fill="var(--jade)" class="grow-h" style="transform-origin:bottom;animation:growH .8s ease ${i*.1}s both"/>
+        <rect x="${cx+bw+6}" y="${base-h2}" width="${bw}" height="${h2}" rx="4" fill="var(--persimmon)" class="grow-h" style="animation:growH .8s ease ${i*.1+.05}s both"/>
+        <text x="${cx+bw+3}" y="${base+12}" font-size="10" text-anchor="middle" font-family="Noto Sans SC" fill="var(--ink-soft)">${g.k}</text>
+      </g>`;
+    }).join('')}
+  </svg>
+  <style>@keyframes growH{from{transform:scaleY(0)}to{transform:scaleY(1)}}</style>`;
+}
+// 3) 等级成长路径 — 折线 + 台阶
+function chartLevels(){
+  const W=300,H=130, base=H-22, top=14;
+  const maxT=20;
+  const pts=LEVELS.map((l,i)=>{
+    const x=20+i*((W-40)/(LEVELS.length-1));
+    const y=base-(l.t/maxT)*(base-top);
+    return {x,y,l};
+  });
+  const path=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+  const area=`M${pts[0].x} ${base} `+pts.map(p=>'L'+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ')+` L${pts[pts.length-1].x} ${base} Z`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
+    <defs><linearGradient id="lvfill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--persimmon)" stop-opacity=".28"/><stop offset="1" stop-color="var(--persimmon)" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path d="${area}" fill="url(#lvfill)"/>
+    <path d="${path}" fill="none" stroke="var(--persimmon)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="dash-draw"/>
+    ${pts.map((p,i)=>`<g>
+      <circle cx="${p.x}" cy="${p.y}" r="4.5" fill="var(--card)" stroke="var(--persimmon)" stroke-width="2.5"/>
+      <text x="${p.x}" y="${base+14}" font-size="9.5" text-anchor="middle" font-family="Noto Serif SC" font-weight="700" fill="var(--ink-soft)">${p.l.lv}</text>
+    </g>`).join('')}
+  </svg>`;
+}
+// 4) 邀请构成 — 甜甜圈
+function chartInvite(){
+  const data=[{k:'有效瑞友',v:0,c:'var(--jade)'},{k:'待完成',v:0,c:'var(--persimmon)'}];
+  // 空态展示占位环
+  return `<div class="flex items-center gap-5">
+    <svg viewBox="0 0 120 120" width="112" height="112" style="flex:none">
+      <circle cx="60" cy="60" r="46" fill="none" stroke="var(--paper-deep)" stroke-width="16"/>
+      <circle cx="60" cy="60" r="46" fill="none" stroke="var(--line)" stroke-width="16" stroke-dasharray="4 8" stroke-linecap="round"/>
+      <text x="60" y="55" text-anchor="middle" font-size="26" font-family="Noto Serif SC" font-weight="900" fill="var(--ink)">0</text>
+      <text x="60" y="74" text-anchor="middle" font-size="10" fill="var(--ink-faint)">累计瑞友</text>
+    </svg>
+    <div class="flex-1 space-y-2.5">
+      <div class="flex items-center gap-2"><span style="width:10px;height:10px;border-radius:3px;background:var(--jade);display:inline-block"></span><span class="text-sm text-ink-soft flex-1">有效瑞友</span><span class="serif font-bold">0</span></div>
+      <div class="flex items-center gap-2"><span style="width:10px;height:10px;border-radius:3px;background:var(--persimmon);display:inline-block"></span><span class="text-sm text-ink-soft flex-1">待完成</span><span class="serif font-bold">0</span></div>
+      <div class="hair my-1"></div>
+      <div class="text-xs text-ink-faint">100 瑞币 = ¥1 · 满额可提现</div>
+    </div>
+  </div>`;
+}
+// 5) 瑞币成长 — 面积迷你
+function chartCoin(){
+  const vals=[0,0,0,0,0,0,0];
+  const W=300,H=70,base=H-14;
+  const pts=vals.map((v,i)=>({x:14+i*((W-28)/(vals.length-1)),y:base-v}));
+  const path=pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
+    <line x1="14" y1="${base}" x2="${W-14}" y2="${base}" stroke="var(--line)"/>
+    <path d="${path}" fill="none" stroke="var(--brass)" stroke-width="2" stroke-dasharray="3 4"/>
+    ${['一','二','三','四','五','六','日'].map((d,i)=>`<text x="${pts[i].x}" y="${H-1}" font-size="8" text-anchor="middle" fill="var(--ink-faint)">${d}</text>`).join('')}
+    <text x="${W/2}" y="${base-8}" font-size="10" text-anchor="middle" fill="var(--ink-faint)">暂无收益 · 完成探店解锁曲线</text>
+  </svg>`;
+}
+
+/* ============ 组件 ============ */
+function topbar(title, sub){
+  return `<div class="topbar">
+    <div class="brandmark">
+      <span class="seal">瑞</span>
+      <div><div class="zh">${title}</div><div class="kicker" style="margin-top:-2px">${sub||''}</div></div>
+    </div>
+    <div class="flex items-center gap-4 text-ink-soft">
+      <span class="text-xl tap" onclick="toast('消息通知')">🔔</span>
+    </div>
+  </div>`;
+}
+function backbar(title){
+  return `<div class="topbar" style="padding-top:8px">
+    <div class="flex items-center gap-2 tap" onclick="switchTab('home')">
+      <span class="text-2xl" style="color:var(--persimmon)">‹</span>
+      <span class="serif font-bold text-lg">${title}</span>
+    </div>
+    <span class="text-xl text-ink-soft tap" onclick="toast('分享')">↗</span>
+  </div>`;
+}
+function ruleTitle(idx,tx,extra){
+  return `<div class="rule-title mb-3">
+    <span class="serif" style="font-weight:900;color:var(--persimmon);font-size:15px">${idx}</span>
+    <span class="tx">${tx}</span><span class="ln"></span>
+    ${extra?`<span class="text-xs text-ink-faint">${extra}</span>`:''}
+  </div>`;
+}
+
+/* ---------- 首页 ---------- */
+let curCat='all';
+function renderHome(){
+  const list=STORES.filter(s=>curCat==='all'||s.category===curCat);
+  const feat=STORES.slice().sort((a,b)=>b.heat-a.heat)[0];
+  return `<div class="rise pb-6">
+    ${topbar('祥瑞探店','XIANGRUI · 美食志')}
+    <!-- 搜索 -->
+    <div class="px-5 pt-1 pb-3">
+      <div class="flex items-center card rounded-full px-4 py-2.5">
+        <span class="text-ink-faint mr-2">🔍</span>
+        <input class="flex-1 bg-transparent outline-none text-sm placeholder:text-ink-faint" placeholder="搜索商家 · 菜系 · 地区" onkeydown="if(event.key==='Enter')toast('搜索: '+this.value)">
+        <span class="text-lg tap" style="color:var(--jade)" onclick="toast('地图视图')">📍</span>
+      </div>
+    </div>
+
+    <!-- 头条:祥瑞特权 (杂志封面式) -->
+    <div class="px-5 mb-5">
+      <div class="rounded-[22px] overflow-hidden tap" style="background:linear-gradient(135deg,var(--persimmon),var(--persimmon-deep));position:relative">
+        <div class="serif" style="position:absolute;right:-6px;top:-18px;font-size:130px;font-weight:900;color:rgba(255,255,255,.08)">瑞</div>
+        <div style="position:absolute;left:16px;top:14px" class="kicker">FEATURED · 限时特权</div>
+        <div class="px-5 pt-11 pb-5 relative">
+          <div class="serif text-white" style="font-weight:900;font-size:26px;line-height:1.2">大牌全额返<br>限时免服务费</div>
+          <p class="text-white/85 text-sm mt-2">探店价格 ≥100元 · 仅收取 15% 服务费</p>
+          <div class="flex items-center gap-2 mt-4">
+            <span class="chip" style="background:rgba(255,255,255,.18);color:#fff;border:none">🧧 会员0费率</span>
+            <span class="chip" style="background:rgba(255,255,255,.18);color:#fff;border:none">审核24h</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 人气热度榜 (图表) -->
+    <div class="px-5 mb-5">
+      ${ruleTitle('壹','本周人气榜','HOT LIST')}
+      <div class="card p-4">${chartHeat()}</div>
+    </div>
+
+    <!-- 分类 (下划线式,非胶囊) -->
+    <div class="px-5 mb-4">
+      <div class="flex items-center gap-5 overflow-x-auto no-sb text-[15px]">
+        ${CATEGORIES.map(c=>`<span class="shrink-0 pb-1.5 tap" style="${curCat===c.key?'color:var(--persimmon);font-weight:700;border-bottom:2px solid var(--persimmon)':'color:var(--ink-faint)'}" onclick="setCat('${c.key}')">${c.label}</span>`).join('')}
+      </div>
+    </div>
+
+    <!-- 筛选 -->
+    <div class="px-5 mb-4 flex items-center gap-2 overflow-x-auto no-sb">
+      <span class="chip tap shrink-0" onclick="toast('行政区')">全部区域 ▾</span>
+      <span class="chip chip-brass tap shrink-0" onclick="toast('今日上新')">🔥 今日上新</span>
+      <span class="chip tap shrink-0" onclick="toast('日期')">日期 ▾</span>
+      <span class="chip tap shrink-0" onclick="toast('我能探的')">我能探的</span>
+    </div>
+
+    <!-- 商家列表 -->
+    <div class="px-5 space-y-4">${list.map((s,i)=>storeCard(s,i)).join('')}</div>
+  </div>`;
+}
+function storeCard(s,i){
+  const d=s.deals[0];
+  const summary=d.items.slice(0,3).map(it=>it.n).join(' · ')+(d.items.length>3?` 等${d.items.length}项`:'');
+  return `<div class="card overflow-hidden tap fade" onclick="openStore('${s.id}')">
+    <div class="flex">
+      <div class="relative" style="width:104px;flex:none;background:linear-gradient(135deg,${s.tone}22,${s.tone}0d);display:flex;align-items:center;justify-content:center;font-size:46px">
+        ${s.emoji}
+        ${s.hot?`<div class="absolute top-2 left-2 serif" style="background:${s.tone};color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px">榜 ${s.hot}</div>`:''}
+      </div>
+      <div class="flex-1 p-3.5 min-w-0">
+        <div class="flex items-center justify-between">
+          <span class="serif font-bold text-[16px] truncate">${s.name}</span>
+          <span class="text-2xl tap ml-2" style="color:var(--ink-faint)" onclick="event.stopPropagation();fav(this)">♡</span>
+        </div>
+        <div class="flex items-center gap-2 mt-1 text-xs text-ink-faint">
+          <span style="color:var(--brass)">★ ${s.rating.toFixed(1)}</span>
+          <span>·</span><span>${CAT[s.category]}</span><span>·</span><span>${s.district}</span>
+        </div>
+        <div class="flex items-center gap-2 mt-1 text-[11px] text-ink-faint">
+          <span>人均 ¥${s.ppl}</span><span>·</span><span>已售 ${s.sold>1000?(s.sold/1000).toFixed(1)+'k':s.sold}</span>
+        </div>
+        <div class="flex items-center gap-1.5 mt-2">
+          <span class="chip" style="padding:1px 7px">随时退</span>
+          <span class="chip" style="padding:1px 7px">过期退</span>
+          ${s.deals.length>1?`<span class="chip chip-brass" style="padding:1px 7px">${s.deals.length}款套餐</span>`:''}
+        </div>
+      </div>
+    </div>
+    <div class="hair mx-3.5"></div>
+    <div class="p-3.5 pt-3">
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-sm font-medium truncate flex-1">${d.title}</span>
+        <span class="chip chip-jade ml-2">会员全额返</span>
+      </div>
+      <p class="text-xs text-ink-faint mb-2.5">${summary}</p>
+      <div class="text-[11px] text-ink-faint mb-2.5">需 ${LEVEL_REQ[d.level]}${d.fans?` · 粉丝≥${d.fans}`:''} · ${s.hours}</div>
+      <div class="flex items-end justify-between">
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-ink-faint text-xs">到手</span>
+          <span class="price-cn text-2xl" style="color:var(--persimmon)">¥0</span>
+          <span class="text-ink-faint text-sm line-through">¥${d.original}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          ${d.stock<=10?`<span class="text-xs" style="color:var(--persimmon-deep)">仅剩${d.stock}份</span>`:''}
+          <button class="btn-fill rounded-full text-sm font-medium px-5 py-2 tap" onclick="event.stopPropagation();grab('${s.id}',0)">去抢单</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+function setCat(k){curCat=k;render();}
+function fav(el){if(el.textContent==='♡'){el.textContent='♥';el.style.color='var(--persimmon)';toast('收藏成功');}else{el.textContent='♡';el.style.color='var(--ink-faint)';toast('已取消收藏');}}
+function grab(id,di){
+  if(!SESSION){ afterLogin=()=>grab(id,di); openAuth(); return; }
+  if(id){storeId=id;} if(di!=null){dealIdx=di;} current='confirm'; pickedDate=''; render();
+}
+function openStore(id){current='store';storeId=id;render();}
+function openDeal(id,di){current='deal';storeId=id;dealIdx=di||0;render();}
+let storeId='s1', dealIdx=0;
+
+/* ---------- 商家详情 ---------- */
+function renderStore(){
+  const s=STORES.find(x=>x.id===storeId)||STORES[0];
+  return `<div class="fade">
+    ${backbar('商家详情')}
+    <div class="mx-5 rounded-[22px] flex items-center justify-center" style="height:170px;font-size:88px;background:linear-gradient(135deg,${s.tone}2b,${s.tone}0a);border:1px solid var(--line)">${s.emoji}</div>
+    <div class="px-5 pt-4">
+      <div class="flex items-center justify-between">
+        <span class="serif font-bold text-2xl">${s.name}</span>
+        <span class="chip chip-brass">★ ${s.rating.toFixed(1)}</span>
+      </div>
+      <div class="text-sm text-ink-faint mt-1">${CAT[s.category]} · ${s.district} · 人均 ¥${s.ppl}</div>
+      <div class="flex items-center gap-4 mt-3">
+        <div><span class="serif font-bold" style="color:var(--persimmon);font-size:17px">${s.rating.toFixed(1)}</span><span class="text-xs text-ink-faint ml-1">评分</span></div>
+        <div class="hair-v"></div>
+        <div><span class="serif font-bold" style="font-size:17px">${s.reviews>1000?(s.reviews/1000).toFixed(1)+'k':s.reviews}</span><span class="text-xs text-ink-faint ml-1">评价</span></div>
+        <div class="hair-v"></div>
+        <div><span class="serif font-bold" style="font-size:17px">${s.sold>1000?(s.sold/1000).toFixed(1)+'k':s.sold}</span><span class="text-xs text-ink-faint ml-1">已售</span></div>
+      </div>
+      <div class="flex flex-wrap gap-1.5 mt-3">
+        ${s.tags.map(t=>`<span class="chip" style="padding:2px 9px">${t}</span>`).join('')}
+      </div>
+      <p class="text-sm text-ink-soft mt-3" style="line-height:1.7">${s.intro}</p>
+      <div class="mt-3 space-y-1.5 text-sm text-ink-soft">
+        <div>📍 ${s.district}${s.address}</div>
+        <div>🕐 营业时间 ${s.hours}</div>
+      </div>
+      <div class="flex gap-3 mt-4">
+        <button class="flex-1 btn-ghost rounded-full py-2.5 text-sm tap" onclick="toast('拨打电话')">电话预约</button>
+        <button class="flex-1 btn-jade rounded-full py-2.5 text-sm tap" onclick="toast('门店导航')">门店导航</button>
+      </div>
+    </div>
+    <div class="px-5 mt-5 pb-8">
+      ${ruleTitle('在售',`${s.deals.length}款套餐`,'全额返')}
+      <div class="space-y-4">
+      ${s.deals.map((d,di)=>`
+        <div class="card p-4 tap" onclick="openDeal('${s.id}',${di})">
+          <div class="flex items-center justify-between mb-1"><span class="font-medium">${d.title}</span><span class="chip chip-jade">会员全额返</span></div>
+          <p class="text-xs text-ink-faint mb-3">${d.highlight}</p>
+          <div class="rounded-xl p-3 mb-3" style="background:var(--paper-deep)">
+            ${d.items.map(it=>`<div class="flex items-center justify-between text-[13px] py-0.5"><span class="text-ink-soft truncate pr-2">${it.n}</span><span class="text-ink-faint shrink-0">${it.q}</span></div>`).join('')}
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-ink-faint mb-3">
+            <span>需 ${LEVEL_REQ[d.level]}${d.fans?` · 粉丝≥${d.fans}`:''}</span>
+            <span>${d.stock<=10?`仅剩${d.stock}份`:`库存${d.stock}份`}</span>
+          </div>
+          <div class="flex items-end justify-between">
+            <div class="flex items-baseline gap-1.5"><span class="text-ink-faint text-xs">到手</span><span class="price-cn text-2xl" style="color:var(--persimmon)">¥0</span><span class="text-ink-faint text-sm line-through">¥${d.original}</span></div>
+            <button class="btn-fill rounded-full px-5 py-2 text-sm tap" onclick="event.stopPropagation();grab()">去抢单</button>
+          </div>
+        </div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- 套餐详情 ---------- */
+function renderDeal(){
+  const s=STORES.find(x=>x.id===storeId)||STORES[0], d=s.deals[dealIdx]||s.deals[0];
+  return `<div class="fade pb-28">
+    ${backbar('套餐详情')}
+    <div class="mx-5 rounded-[22px] flex items-center justify-center" style="height:200px;font-size:104px;background:linear-gradient(135deg,${s.tone}2b,${s.tone}0a);border:1px solid var(--line)">${s.emoji}</div>
+    <div class="px-5 pt-4">
+      <div class="kicker mb-1">审核通过 · 全额返</div>
+      <div class="serif font-bold text-2xl">${d.title}</div>
+      <div class="text-sm text-ink-faint mt-1">${s.name} · ${s.district}</div>
+      <div class="flex items-baseline gap-2 mt-3">
+        <span class="price-cn text-3xl" style="color:var(--persimmon)">¥0</span>
+        <span class="text-ink-faint line-through">¥${d.original}</span>
+        <span class="chip chip-jade ml-auto">节省 ¥${d.original}</span>
+      </div>
+    </div>
+    <div class="px-5 mt-5 space-y-4">
+      <div class="card p-4"><div class="rule-title mb-3"><span class="tx" style="font-size:15px">套餐内容</span><span class="ln"></span><span class="text-xs text-ink-faint">共${d.items.length}项</span></div>
+        <div class="space-y-2">
+          ${d.items.map(it=>`<div class="flex items-center justify-between"><span class="flex items-center gap-2 text-sm text-ink-soft"><span style="width:5px;height:5px;border-radius:50%;background:var(--persimmon);display:inline-block"></span>${it.n}</span><span class="text-sm text-ink-faint">${it.q}</span></div>`).join('')}
+        </div>
+        <div class="hair my-3"></div>
+        <p class="text-xs text-ink-faint">${d.highlight}</p>
+      </div>
+      <div class="card p-4"><div class="rule-title mb-2"><span class="tx" style="font-size:15px">预约要求</span><span class="ln"></span></div>
+        <div class="space-y-1.5 text-sm text-ink-soft">
+          <div>· 需提前1天电话预约门店</div>
+          <div>· 适用等级 ${LEVEL_REQ[d.level]} 及以上${d.fans?` · 粉丝≥${d.fans}`:''}</div>
+          <div>· 可探时间 ${s.hours}</div>
+          <div>· 平台要求 小红书 / 大众点评</div>
+        </div>
+      </div>
+      <div class="card p-4"><div class="rule-title mb-2"><span class="tx" style="font-size:15px">探店流程</span><span class="ln"></span></div>
+        <div class="flex items-center justify-between text-xs text-ink-soft mt-1">
+          ${['押金','预约','到店','笔记','上传','全额返'].map((x,i)=>`<div class="flex flex-col items-center gap-1"><span class="serif font-bold" style="width:24px;height:24px;border-radius:50%;background:${i===5?'var(--persimmon)':'var(--paper-deep)'};color:${i===5?'#fff':'var(--ink-soft)'};display:flex;align-items:center;justify-content:center;font-size:11px">${i+1}</span><span>${x}</span></div>`).join('<span style="color:var(--line)">›</span>')}
+        </div>
+      </div>
+    </div>
+    <div class="absolute bottom-0 left-0 right-0 bg-paper/95 backdrop-blur px-5 py-4 flex items-center gap-4" style="border-top:1px solid var(--line)">
+      <div><div class="text-xs text-ink-faint">需付押金</div><div class="price-cn text-xl" style="color:var(--persimmon)">¥${d.original}</div></div>
+      <button class="flex-1 btn-fill rounded-full py-3.5 font-medium tap" onclick="grab()">立即抢单 · 全额返</button>
+    </div>
+  </div>`;
+}
+
+/* ---------- 确认订单 ---------- */
+let pickedDate='';
+let ORDERS=[]; // 当前用户订单(从数据库加载)
+const ST_DB2CN={pending_visit:'待到店',completed:'已核销',refunded:'已退款'};
+function stCn(dbst){return ST_DB2CN[dbst]||'待到店';}
+async function loadOrders(){
+  if(!SESSION){ORDERS=[];return;}
+  const {data,error}=await sb.from('orders').select('*').order('created_at',{ascending:false});
+  if(error){console.warn('加载订单失败',error.message);ORDERS=[];return;}
+  ORDERS=(data||[]).map(r=>({
+    no:r.order_no, name:r.store_name, emoji:r.store_emoji, tone:r.store_tone,
+    deal:r.deal_title, date:r.visit_date, deposit:Number(r.deposit_amount),
+    district:r.store_district, address:r.store_address, hours:r.store_hours,
+    status:stCn(r.status)
+  }));
+}
+const WEEK=['周一','周二','周三','周四','周五','周六','周日'];
+// 生成未来3周日期表(周六日置灰,示意)
+function confirmDates(){
+  const rows=[
+    [null,null,null,null,{d:'08.07',s:10},{d:'08.08',s:0},{d:'08.09',s:0}],
+    [{d:'08.10',s:9},{d:'08.11',s:10},{d:'08.12',s:9},{d:'08.13',s:10},{d:'08.14',s:10},{d:'08.15',s:0},{d:'08.16',s:0}],
+    [{d:'08.17',s:8},{d:'08.18',s:9},{d:'08.19',s:10},{d:'08.20',s:10},{d:'08.21',s:1},{d:'08.22',s:0},{d:'08.23',s:0}],
+  ];
+  return rows;
+}
+function pickDate(d){ pickedDate=d; render(); }
+function statusChip(st){
+  const map={'待到店':'chip-jade','已核销':'chip-brass','已退款':''};
+  return `<span class="chip ${map[st]||''}">${st}</span>`;
+}
+function verifyOrder(no){
+  const o=ORDERS.find(x=>x.no===no); if(!o||o.status!=='待到店') return;
+  showModal('确认核销',`确认到店核销「${o.deal}」?核销后即视为已使用,不可退款。`,async()=>{
+    const {error}=await sb.from('orders').update({status:'completed'}).eq('order_no',no);
+    if(error){toast('核销失败: '+error.message);return;}
+    await loadOrders(); toast('核销成功 · 祝探店愉快'); render();
+  },'确认核销');
+}
+function refundOrder(no){
+  const o=ORDERS.find(x=>x.no===no); if(!o||o.status!=='待到店') return;
+  showModal('申请退款',`未核销订单可随时退款。押金 ¥${o.deposit} 将原路退回。确认退款?`,async()=>{
+    const {error}=await sb.from('orders').update({status:'refunded',refund_amount:o.deposit}).eq('order_no',no);
+    if(error){toast('退款失败: '+error.message);return;}
+    await loadOrders(); toast('退款申请已提交'); render();
+  },'确认退款');
+}
+function orderCard(o){
+  const done = o.status!=='待到店';
+  return `<div class="card p-4" style="${done?'opacity:.75':''}">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs text-ink-faint">订单号 ${o.no}</span>
+      ${statusChip(o.status)}
+    </div>
+    <div class="flex gap-3">
+      <div class="rounded-xl flex items-center justify-center shrink-0" style="width:52px;height:52px;font-size:28px;background:linear-gradient(135deg,${o.tone}2b,${o.tone}0a);border:1px solid var(--line)">${o.emoji}</div>
+      <div class="flex-1 min-w-0">
+        <div class="serif font-bold text-[15px] truncate">${o.name}</div>
+        <div class="text-sm text-ink-soft truncate">${o.deal}</div>
+      </div>
+    </div>
+    <div class="rounded-xl p-3 mt-3 space-y-1" style="background:var(--paper-deep)">
+      <div class="flex items-center justify-between text-[13px]"><span class="text-ink-faint">探店日期</span><span class="font-medium">${o.date}</span></div>
+      <div class="flex items-center justify-between text-[13px]"><span class="text-ink-faint">可探时间</span><span>${o.hours}</span></div>
+      <div class="flex items-start justify-between text-[13px]"><span class="text-ink-faint shrink-0 mr-2">门店地址</span><span class="text-right">${o.district}${o.address}</span></div>
+    </div>
+    <div class="flex items-center justify-between mt-3">
+      <div class="flex items-baseline gap-1"><span class="text-xs text-ink-faint">押金</span><span class="price-cn text-lg" style="color:var(--persimmon)">¥${o.deposit}</span><span class="text-xs text-ink-faint">· 笔记通过后全额返</span></div>
+      ${done ? `<span class="text-sm text-ink-faint">${o.status==='已核销'?'已完成核销':'已退款'}</span>` : `<div class="flex gap-2">
+        <button class="btn-ghost rounded-full px-4 py-1.5 text-sm tap" onclick="refundOrder('${o.no}')">退款</button>
+        <button class="btn-fill rounded-full px-4 py-1.5 text-sm tap" onclick="verifyOrder('${o.no}')">核销</button>
+      </div>`}
+    </div>
+  </div>`;
+}function submitOrder(){
+  if(!pickedDate){ toast('请先选择探店到店日期'); return; }
+  if(!SESSION){ afterLogin=()=>submitOrder(); openAuth(); return; }
+  const s=STORES.find(x=>x.id===storeId)||STORES[0], d=s.deals[dealIdx]||s.deals[0];
+  const no='XR'+Date.now().toString().slice(-8);
+  // 探店日期 08.14 -> 当年日期
+  const y=new Date().getFullYear(); const vd=pickedDate.replace('.','-'); const visit=`${y}-${vd}`;
+  sb.from('orders').insert({
+    order_no:no, user_id:SESSION.user.id, status:'pending_visit',
+    deposit_amount:d.original, deal_title:d.title,
+    store_name:s.name, store_emoji:s.emoji, store_tone:s.tone,
+    store_hours:s.hours, store_address:s.address, store_district:s.district,
+    visit_date:visit
+  }).then(async({error})=>{
+    if(error){toast('下单失败: '+error.message);return;}
+    await loadOrders();
+    showModal('抢单成功',`已锁定 ${pickedDate} 到店名额。请按门店要求完成探店并发布笔记,押金将于笔记通过后全额返还至瑞币账户。`,()=>{current='profile';render();},'查看我的订单',true);
+  });
+}
+function renderConfirm(){
+  const s=STORES.find(x=>x.id===storeId)||STORES[0], d=s.deals[dealIdx]||s.deals[0];
+  const rows=confirmDates();
+  return `<div class="fade pb-28">
+    ${backbar('确认订单')}
+    <!-- 价格头 -->
+    <div class="mx-5 rounded-[22px] px-5 py-4 relative overflow-hidden" style="background:linear-gradient(135deg,var(--persimmon),var(--persimmon-deep))">
+      <div class="serif" style="position:absolute;right:-6px;top:-20px;font-size:110px;font-weight:900;color:rgba(255,255,255,.09)">保</div>
+      <div class="kicker text-white/70">确认订单</div>
+      <div class="flex items-baseline gap-2 mt-1">
+        <span class="text-white/90 text-lg">橘喵探店价</span>
+        <span class="serif font-black text-white" style="font-size:34px;line-height:1">¥0</span>
+      </div>
+      <div class="text-white/70 text-sm line-through">¥${d.original} 原团购价</div>
+    </div>
+    <!-- 店铺信息 -->
+    <div class="px-5 mt-4">
+      <div class="card p-4">
+        <div class="flex gap-3">
+          <div class="rounded-xl flex items-center justify-center shrink-0" style="width:56px;height:56px;font-size:30px;background:linear-gradient(135deg,${s.tone}2b,${s.tone}0a);border:1px solid var(--line)">${s.emoji}</div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="serif font-bold text-[16px] truncate">${d.title}</span>
+              <span class="chip chip-brass ml-2 shrink-0">★ ${s.rating.toFixed(1)}</span>
+            </div>
+            <div class="chip chip-brass mt-1" style="display:inline-flex">${s.district}热门榜第${s.hot||3}名</div>
+          </div>
+        </div>
+        <div class="mt-3 space-y-1.5 text-sm text-ink-soft">
+          <div>🕐 ${s.hours} 可探店</div>
+          <div>📍 ${s.district}${s.address}</div>
+        </div>
+      </div>
+    </div>
+    <!-- 优惠券 -->
+    <div class="px-5 mt-4">
+      <div class="card p-4 flex items-center justify-between tap" onclick="toast('暂无可用优惠券')">
+        <span class="flex items-center gap-2 font-medium"><span>🎟️</span>优惠券</span>
+        <span class="text-sm" style="color:var(--persimmon)">暂无可用 ›</span>
+      </div>
+    </div>
+    <!-- 选择探店时间 -->
+    <div class="px-5 mt-4">
+      <div class="card p-4">
+        <div class="text-center serif font-bold text-lg">选择探店时间</div>
+        <div class="text-center text-xs text-ink-faint mb-3">点击选择到店日期</div>
+        <div class="grid grid-cols-7 gap-1.5 text-center mb-1">
+          ${WEEK.map((w,i)=>`<div class="text-xs" style="color:${i>=5?'var(--persimmon)':'var(--ink-faint)'}">${w}</div>`).join('')}
+        </div>
+        ${rows.map(r=>`<div class="grid grid-cols-7 gap-1.5 mb-1.5">
+          ${r.map(c=>{
+            if(!c) return `<div></div>`;
+            const off=c.s===0, sel=pickedDate===c.d;
+            const bg = sel?'var(--persimmon)':off?'var(--paper-deep)':'rgba(46,107,94,.12)';
+            const col = sel?'#fff':off?'var(--ink-faint)':'var(--jade)';
+            return `<div class="rounded-lg py-1.5 ${off?'':'tap'}" style="background:${bg};color:${col};opacity:${off?.5:1}" ${off?'':`onclick="pickDate('${c.d}')"`}>
+              <div class="text-[13px] font-medium">${c.d}</div>
+              <div style="font-size:9px">${off?'约满':'剩余'+c.s}</div>
+            </div>`;
+          }).join('')}
+        </div>`).join('')}
+      </div>
+    </div>
+    <!-- 使用须知 -->
+    <div class="px-5 mt-4">
+      <div class="card p-4 space-y-2.5 text-sm">
+        ${[['使用须知','严禁在美团/点评留评,违者关小黑屋'],['购买平台','在祥瑞探店平台领取探店套餐'],['活动要求','发布真实体验大众点评/小红书笔记'],['随时退','未核销订单可随时进行退款']].map(([k,v])=>`<div class="flex gap-3"><span class="text-ink-faint shrink-0" style="width:64px">${k}</span><span class="flex-1 text-ink-soft">${v}</span></div>`).join('')}
+        <div class="hair my-1"></div>
+        <p class="text-xs" style="color:var(--persimmon);line-height:1.6">下单支付款项为探店押金,笔记完成后全额返到瑞币账户;非全额返会员本单收取15%运营服务费(以下单时间为准)。</p>
+      </div>
+    </div>
+    <!-- 底栏 -->
+    <div class="absolute bottom-0 left-0 right-0 bg-paper/95 backdrop-blur px-5 py-4 flex items-center gap-3" style="border-top:1px solid var(--line)">
+      <button class="btn-ghost rounded-full px-6 py-3 font-medium tap" onclick="toast('已加入候补,有名额将通知你')">候补</button>
+      <button class="flex-1 btn-fill rounded-full py-3.5 font-medium tap" onclick="submitOrder()">立即下单 · 押金 ¥${d.original}</button>
+    </div>
+  </div>`;
+}
+
+/* ---------- 瑞友团 ---------- */
+function renderTeam(){
+  return `<div class="rise pb-6">
+    ${topbar('瑞友团','INVITE · 社交裂变')}
+    <div class="px-5 pt-2">
+      <div class="rounded-[22px] p-5 relative overflow-hidden" style="background:linear-gradient(135deg,var(--jade),var(--jade-deep))">
+        <div class="serif" style="position:absolute;right:-4px;bottom:-24px;font-size:120px;font-weight:900;color:rgba(255,255,255,.08)">友</div>
+        <div class="kicker text-white/70">邀请好友 · 双方各得免单券</div>
+        <div class="serif text-white font-black text-2xl mt-1">一起探店<br>赚瑞币</div>
+      </div>
+    </div>
+
+    <div class="px-5 mt-5">
+      ${ruleTitle('壹','我的邀请码','INVITE CODE')}
+      <div class="card p-5">
+        <div class="rounded-2xl py-4 text-center" style="background:repeating-linear-gradient(45deg,var(--paper-deep),var(--paper-deep) 10px,var(--card) 10px,var(--card) 20px)">
+          <div class="serif font-black text-2xl tracking-[6px]" style="color:var(--persimmon)">RUI8888</div>
+        </div>
+        <div class="flex gap-3 mt-4">
+          <button class="flex-1 btn-fill rounded-full py-3 font-medium tap" onclick="toast('邀请码已复制')">复制邀请码</button>
+          <button class="flex-1 btn-ghost rounded-full py-3 font-medium tap" onclick="toast('分享给好友')">分享好友</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-5 mt-5">
+      ${ruleTitle('贰','邀请构成','STATISTICS')}
+      <div class="card p-5">${chartInvite()}</div>
+    </div>
+
+    <div class="px-5 mt-5">
+      ${ruleTitle('叁','双平台奖励基准','猫条/人')}
+      <div class="card p-4">
+        ${chartReward()}
+        <div class="flex items-center justify-center gap-5 mt-3 text-xs text-ink-soft">
+          <span class="flex items-center gap-1.5"><span style="width:9px;height:9px;border-radius:2px;background:var(--jade)"></span>大众点评</span>
+          <span class="flex items-center gap-1.5"><span style="width:9px;height:9px;border-radius:2px;background:var(--persimmon)"></span>小红书</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-5 mt-5">
+      ${ruleTitle('肆','奖励规则','RULES')}
+      <div class="card p-5 space-y-3 text-sm text-ink-soft">
+        <div class="flex gap-2"><span style="color:var(--jade)">✔</span><span class="flex-1">好友注册并绑定名片后,双方各获得1张免单券</span></div>
+        <div class="flex gap-2"><span style="color:var(--jade)">✔</span><span class="flex-1">好友完成首次探店且笔记通过审核,邀请人可获最高 ¥30 瑞币奖励</span></div>
+        <div class="flex gap-2"><span style="color:var(--jade)">✔</span><span class="flex-1">奖励根据好友平台等级与粉丝数确定</span></div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- 商家入驻 ---------- */
+function renderFeatured(){
+  return `<div class="rise pb-6">
+    ${topbar('商家入驻','MERCHANT · 0费率')}
+    <div class="px-5 pt-2">
+      <div class="rounded-[22px] p-5 relative overflow-hidden" style="background:linear-gradient(135deg,#211A15,#3a2f26)">
+        <div class="serif" style="position:absolute;right:0;top:-30px;font-size:130px;font-weight:900;color:rgba(224,122,82,.14)">狮</div>
+        <div class="kicker" style="color:var(--persimmon-glow)">0 COMMISSION</div>
+        <div class="serif text-white font-black text-2xl mt-1">0费率入驻<br>真实UGC曝光</div>
+      </div>
+    </div>
+    <div class="px-5 mt-4 grid grid-cols-3 gap-3 text-center">
+      ${[['0%','佣金费率'],['24h','快速审核'],['10k+','探店达人']].map(([n,l])=>`<div class="card py-4"><div class="serif font-black text-2xl" style="color:var(--persimmon)">${n}</div><div class="text-xs text-ink-faint mt-1">${l}</div></div>`).join('')}
+    </div>
+    <div class="px-5 mt-5">
+      ${ruleTitle('申请','入驻资料','FORM')}
+      <div class="card p-5 space-y-4">
+        ${[['店铺名称','请输入店铺名称'],['联系人','联系人姓名'],['联系电话','请输入手机号'],['门店地址','详细地址']].map(([l,p])=>`<div><div class="text-sm mb-1.5">${l}</div><input class="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none" style="background:var(--paper);border:1px solid var(--line)" placeholder="${p}"></div>`).join('')}
+        <div><div class="text-sm mb-1.5">所属分类</div><div class="flex flex-wrap gap-2">${Object.values(CAT).map(v=>`<span class="chip tap" onclick="pickTag(this)">${v}</span>`).join('')}</div></div>
+        <button class="w-full btn-fill rounded-full py-3.5 font-medium tap" onclick="showModal('提交成功','我们将在24小时内与您联系,请保持电话畅通。',null,'知道了',true)">提交入驻申请</button>
+        <p class="text-center text-xs text-ink-faint">提交后24小时内专属招商经理与您联系</p>
+      </div>
+    </div>
+  </div>`;
+}
+function pickTag(el){el.parentElement.querySelectorAll('span').forEach(x=>{x.className='chip tap';});el.className='chip chip-solid tap';}
+
+/* ---------- 会员 ---------- */
+function renderMembership(){
+  return `<div class="rise pb-6">
+    ${topbar('祥瑞会员','MEMBERSHIP')}
+    <div class="px-5 pt-2">
+      <div class="rounded-[22px] p-5 relative overflow-hidden" style="background:linear-gradient(135deg,var(--persimmon),var(--persimmon-deep))">
+        <div class="serif" style="position:absolute;right:-6px;top:-20px;font-size:120px;font-weight:900;color:rgba(255,255,255,.09)">◈</div>
+        <div class="flex items-center justify-between">
+          <div><div class="kicker text-white/70">当前身份</div><div class="serif text-white font-black text-2xl mt-1">游客 · Lv.1 初级探友</div><div class="text-white/85 text-sm mt-1">暂未开通祥瑞VIP</div></div>
+          <div style="font-size:52px">🦁</div>
+        </div>
+        <div class="flex gap-2 mt-4">
+          <span class="chip tap" style="background:rgba(255,255,255,.18);color:#fff;border:none" onclick="showModal('如何升级','完成探店任务并发布笔记可提升等级。绑定小红书/大众点评账号可快速升级。',null,'知道了',true)">? 如何升级</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 等级成长曲线 (图表) -->
+    <div class="px-5 mt-5">
+      ${ruleTitle('壹','祥瑞等级成长','完成探店次数')}
+      <div class="card p-4">
+        ${chartLevels()}
+        <div class="hair my-3"></div>
+        <div class="space-y-2">
+          ${LEVELS.map((l,i)=>`<div class="flex items-center gap-3 text-sm">
+            <span class="serif font-bold" style="color:${i===0?'var(--persimmon)':'var(--ink-soft)'};width:30px">${l.lv}</span>
+            <span class="font-medium" style="width:66px">${l.name}</span>
+            <span class="text-ink-faint text-xs flex-1">${l.cond}</span>
+          </div>`).join('')}
+        </div>
+      </div>
+    </div>
+
+    <!-- 8大特权 -->
+    <div class="px-5 mt-5">
+      ${ruleTitle('贰','祥瑞会员特权','PRIVILEGES')}
+      <div class="card p-4 grid grid-cols-4 gap-y-4 gap-x-1">
+        ${PRIVILEGES.map(p=>`<div class="flex flex-col items-center text-center">
+          <div class="relative mb-1.5">
+            <div style="width:46px;height:46px;border-radius:14px;background:var(--paper);border:1px solid var(--line);display:flex;align-items:center;justify-content:center">
+              <span class="serif font-black text-sm" style="color:var(--persimmon)">${p.t.slice(0,1)}</span>
+            </div>
+            ${p.b?`<span style="position:absolute;top:-6px;right:-8px;background:var(--brass);color:#fff;font-size:9px;padding:1px 5px;border-radius:8px">${p.b}</span>`:''}
+          </div>
+          <div class="text-xs font-medium">${p.t}</div>
+          <div class="text-ink-faint leading-tight" style="font-size:10px">${p.d}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+
+    <!-- VIP 套餐 -->
+    <div class="px-5 mt-5">
+      ${ruleTitle('叁','祥瑞VIP','不限价格全额返')}
+      <div class="flex gap-3 overflow-x-auto no-sb pb-1">
+        ${VIP.map(v=>{
+          const bg = v.tone==='jade'?'linear-gradient(135deg,var(--jade),var(--jade-deep))':v.tone==='persimmon'?'linear-gradient(135deg,var(--persimmon),var(--persimmon-deep))':'linear-gradient(135deg,#2f2822,#211a15)';
+          const btncol = v.tone==='jade'?'var(--jade-deep)':v.tone==='persimmon'?'var(--persimmon-deep)':'var(--ink)';
+          return `<div class="rounded-[20px] p-5 shrink-0" style="width:186px;background:${bg}">
+            ${v.badge?`<span class="chip" style="background:rgba(255,255,255,.2);color:#fff;border:none">${v.badge}</span>`:'<div style="height:22px"></div>'}
+            <div class="text-white/90 text-[15px] mt-3">${v.title}</div>
+            <div class="flex items-end mt-1"><span class="text-white/80 text-lg mr-1">¥</span><span class="serif font-black text-white" style="font-size:40px;line-height:1">${v.price}</span></div>
+            ${v.orig?`<div class="text-white/55 text-sm line-through">¥${v.orig}</div>`:'<div style="height:18px"></div>'}
+            <div class="text-white/75 text-xs mt-1 mb-4">${v.period}</div>
+            <button class="w-full bg-white rounded-full py-2.5 text-sm font-medium tap" style="color:${btncol}" onclick="toast('支付功能开发中')">立即开通</button>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="px-5 mt-4">
+      <div class="card p-4 text-center text-xs text-ink-faint leading-relaxed">祥瑞VIP权益说明:有效期内下单,全平台所有店铺探店套餐不限价格全额返 · 0费率</div>
+    </div>
+  </div>`;
+}
+
+/* ---------- 我的 ---------- */
+function renderProfile(){
+  return `<div class="rise pb-6">
+    ${topbar('我的','PROFILE')}
+    <div class="px-5 pt-2">
+      <div class="card p-5">
+        <div class="flex items-center gap-4">
+          <div style="width:60px;height:60px;border-radius:18px;background:linear-gradient(135deg,var(--persimmon)22,var(--jade)22);display:flex;align-items:center;justify-content:center;font-size:30px;border:1px solid var(--line)">🎐</div>
+          <div class="flex-1"><div class="serif font-bold text-xl">${SESSION?nickName():'游客'}</div><div class="text-sm text-ink-faint mt-0.5">${SESSION?'Lv.1 初级探友 · 欢迎来到祥瑞探店':'未登录 · 登录后可下单探店'}</div></div>
+          ${SESSION
+            ? `<button class="btn-ghost rounded-full px-4 py-1.5 text-sm tap" onclick="doSignOut()">退出</button>`
+            : `<button class="btn-fill rounded-full px-4 py-1.5 text-sm tap" onclick="openAuth()">登录</button>`}
+        </div>
+        <div class="hair my-4"></div>
+        <div class="flex text-center">
+          ${[['0','瑞币余额'],['0','积分'],[String(ORDERS.length),'订单']].map(([n,l])=>`<div class="flex-1"><div class="serif font-black text-2xl" style="color:var(--persimmon)">${n}</div><div class="text-xs text-ink-faint mt-1">${l}</div></div>`).join('<div style="width:1px;background:var(--line)"></div>')}
+        </div>
+      </div>
+    </div>
+
+    <!-- 瑞币成长曲线 (图表) -->
+    <div class="px-5 mt-5">
+      ${ruleTitle('壹','本周瑞币收益','THIS WEEK')}
+      <div class="card p-4">${chartCoin()}</div>
+    </div>
+
+    <div class="px-5 mt-5">
+      ${ruleTitle('贰',`我的订单${ORDERS.length?` · ${ORDERS.length}`:''}`,'ORDERS')}
+      ${ORDERS.length===0 ? `<div class="card p-6 flex flex-col items-center">
+        <div style="font-size:40px" class="opacity-40 mb-2">🧾</div>
+        <div class="text-sm text-ink-faint mb-3">${SESSION?'暂无订单 · 快去探店赚瑞币':'登录后查看你的探店订单'}</div>
+        <button class="btn-fill rounded-full px-6 py-2 text-sm tap" onclick="${SESSION?"switchTab('home')":'openAuth()'}">${SESSION?'去探店':'登录'}</button>
+      </div>` : `<div class="space-y-3">${ORDERS.map(o=>orderCard(o)).join('')}</div>`}
+    </div>
+
+    <div class="px-5 mt-5">
+      <div class="card overflow-hidden">
+        ${[['💳','绑定名片'],['💰','瑞币提现'],['🎟️','我的券包'],['🎧','人工客服']].map(([i,t],idx,arr)=>`<div class="flex items-center gap-3 px-4 py-3.5 tap ${idx<arr.length-1?'':''}" style="${idx<arr.length-1?'border-bottom:1px solid var(--line)':''}" onclick="toast('${t}功能开发中')">
+          <span class="text-xl">${i}</span><span class="flex-1 text-[15px]">${t}</span><span class="text-ink-faint">›</span></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ============ 路由 ============ */
+let current='home';
+const TABS=['home','team','featured','membership','profile'];
+function render(){
+  const app=document.getElementById('app');
+  let body;
+  switch(current){
+    case 'home':body=renderHome();break;
+    case 'team':body=renderTeam();break;
+    case 'featured':body=renderFeatured();break;
+    case 'membership':body=renderMembership();break;
+    case 'profile':body=renderProfile();break;
+    case 'store':body=renderStore();break;
+    case 'deal':body=renderDeal();break;
+    case 'confirm':body=renderConfirm();break;
+    default:body=renderHome();
+  }
+  const showTab=TABS.includes(current);
+  app.innerHTML=`<div class="screen">
+    <div class="statusbar"><span>9:41</span><span>􀙇 􀛨 􀛧</span></div>
+    <div class="screen-body" style="padding-bottom:${showTab?'72px':'12px'}">${body}</div>
+  </div>`;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.tab===current));
+  document.getElementById('tabbar').style.display=showTab?'flex':'none';
+}
+function switchTab(t){current=t;render();const b=document.querySelector('.screen-body');if(b)b.scrollTop=0;}
+
+/* ============ 登录 / 注册 ============ */
+let authMode='login'; // login | register
+function authInput(id,label,ph,type){
+  return `<div>
+    <div class="text-sm mb-1.5">${label}</div>
+    <input id="${id}" type="${type||'text'}" placeholder="${ph}" class="w-full rounded-xl px-3.5 py-2.5 text-sm" style="background:var(--paper);border:1px solid var(--line);outline:none">
+  </div>`;
+}
+function renderAuthFields(){
+  const box=document.getElementById('auth-fields');
+  document.getElementById('auth-title').textContent = authMode==='login'?'登录祥瑞探店':'注册祥瑞探店';
+  document.getElementById('auth-submit').textContent = authMode==='login'?'登录':'注册';
+  document.getElementById('auth-switch-tip').textContent = authMode==='login'?'还没有账号? ':'已有账号? ';
+  document.getElementById('auth-switch-btn').textContent = authMode==='login'?'去注册':'去登录';
+  if(authMode==='login'){
+    box.innerHTML = authInput('au-user','用户名','请输入用户名') + authInput('au-pass','密码','请输入密码','password');
+  }else{
+    box.innerHTML = authInput('au-user','用户名','设置用户名(登录用)')
+      + authInput('au-pass','密码','设置密码(至少6位)','password')
+      + authInput('au-pass2','确认密码','再次输入密码','password')
+      + authInput('au-nick','昵称','展示给他人的名字')
+      + authInput('au-phone','手机号','用于找回密码','tel');
+  }
+}
+function openAuth(){ authMode='login'; renderAuthFields(); document.getElementById('auth').classList.remove('hidden'); }
+function closeAuth(){ document.getElementById('auth').classList.add('hidden'); afterLogin=null; }
+function toggleAuthMode(){ authMode = authMode==='login'?'register':'login'; renderAuthFields(); }
+
+async function submitAuth(){
+  const v=id=>{const el=document.getElementById(id);return el?el.value.trim():'';};
+  const user=v('au-user'), pass=v('au-pass');
+  if(!user||!pass){ toast('请填写用户名和密码'); return; }
+  const email=user.toLowerCase()+EMAIL_SUFFIX;
+  if(authMode==='register'){
+    const pass2=v('au-pass2'), nick=v('au-nick'), phone=v('au-phone');
+    if(pass.length<6){ toast('密码至少6位'); return; }
+    if(pass!==pass2){ toast('两次密码不一致'); return; }
+    if(!nick){ toast('请填写昵称'); return; }
+    if(!/^1\d{10}$/.test(phone)){ toast('请输入正确的手机号'); return; }
+    const {data,error}=await sb.auth.signUp({email,password:pass});
+    if(error){ toast(error.message.includes('already')?'该用户名已被注册':('注册失败: '+error.message)); return; }
+    // 写入昵称/手机号到 profile
+    if(data.session){
+      await sb.from('profiles').update({nickname:nick,phone:phone}).eq('id',data.user.id);
+    }
+    toast('注册成功');
+  }else{
+    const {error}=await sb.auth.signInWithPassword({email,password:pass});
+    if(error){ toast('用户名或密码错误'); return; }
+    toast('登录成功');
+  }
+  await refreshSession();
+  document.getElementById('auth').classList.add('hidden');
+  const act=afterLogin; afterLogin=null; if(act) act(); else render();
+}
+
+async function refreshSession(){
+  const {data}=await sb.auth.getSession();
+  SESSION=data.session||null;
+  if(SESSION){
+    const {data:p}=await sb.from('profiles').select('*').eq('id',SESSION.user.id).maybeSingle();
+    PROFILE=p||null;
+    await loadOrders();
+  }else{ PROFILE=null; ORDERS=[]; }
+}
+async function doSignOut(){
+  await sb.auth.signOut(); SESSION=null; PROFILE=null; ORDERS=[];
+  toast('已退出登录'); current='home'; render();
+}
+function nickName(){ return (PROFILE&&PROFILE.nickname)||'游客'; }
+
+// 启动:先恢复会话再渲染
+refreshSession().then(render);
+</script>
+</body>
+</html>
